@@ -1,0 +1,126 @@
+[
+  {
+    "timestamp": "2025-05-30T08:12:03Z",
+    "threat_level": "CRITICAL",
+    "threat_score": 94,
+    "attack_type": "Brute Force + Privilege Escalation",
+    "summary": "185.220.101.45 (Tor exit node, Russia) made 47 failed login attempts in 4 minutes, then successfully escalated IAM privileges and created a backdoor admin user.",
+    "attacker_ips": ["185.220.101.45", "45.142.212.100"],
+    "analysis": {
+      "threat_level": "CRITICAL",
+      "threat_score": 94,
+      "attack_type": "Brute Force + Privilege Escalation",
+      "summary": "185.220.101.45 (Tor exit node, Russia) made 47 failed login attempts in 4 minutes, then successfully escalated IAM privileges and created a backdoor admin user.",
+      "indicators": [
+        "47 ConsoleLogin failures in 4 minutes",
+        "Tor exit node IP: 185.220.101.45",
+        "IAM policy AttachUserPolicy called after login",
+        "New IAM user 'svc-backup-tmp' created at 08:11:58Z",
+        "AdministratorAccess policy attached to new user"
+      ],
+      "affected_resources": [
+        "arn:aws:iam::123456789012:user/admin",
+        "arn:aws:iam::123456789012:user/svc-backup-tmp",
+        "arn:aws:iam::123456789012:policy/AdministratorAccess"
+      ],
+      "attacker_ips": ["185.220.101.45", "45.142.212.100"],
+      "predicted_next_action": "Attacker will likely exfiltrate S3 data or deploy crypto miners on EC2 instances using the new admin account within the next 30 minutes.",
+      "recommended_actions": [
+        "IMMEDIATELY disable IAM user svc-backup-tmp",
+        "Revoke all active sessions for compromised admin account",
+        "Block IPs 185.220.101.45 and 45.142.212.100 in Security Groups",
+        "Enable MFA enforcement on all IAM users",
+        "Audit all S3 bucket access logs from the past 2 hours",
+        "Rotate all access keys for affected IAM users"
+      ],
+      "confidence": 97
+    }
+  },
+  {
+    "timestamp": "2025-05-30T08:09:41Z",
+    "threat_level": "HIGH",
+    "threat_score": 78,
+    "attack_type": "Port Scan + Reconnaissance",
+    "summary": "45.142.212.100 (Romania) performed systematic port scanning across 3 EC2 instances, probing ports 22, 3306, 5432, 6379, 27017 — targeting SSH and database services.",
+    "attacker_ips": ["45.142.212.100"],
+    "analysis": {
+      "threat_level": "HIGH",
+      "threat_score": 78,
+      "attack_type": "Port Scan + Reconnaissance",
+      "summary": "45.142.212.100 (Romania) performed systematic port scanning across 3 EC2 instances, probing ports 22, 3306, 5432, 6379, 27017 — targeting SSH and database services.",
+      "indicators": [
+        "620 REJECT entries in VPC flow logs from single IP",
+        "Sequential port probing pattern detected",
+        "Ports 22 (SSH), 3306 (MySQL), 5432 (Postgres), 6379 (Redis), 27017 (MongoDB) targeted",
+        "Scan completed in under 90 seconds"
+      ],
+      "affected_resources": [
+        "ec2-54-201-10-22.compute.amazonaws.com",
+        "ec2-54-201-10-23.compute.amazonaws.com",
+        "ec2-54-201-10-24.compute.amazonaws.com"
+      ],
+      "attacker_ips": ["45.142.212.100"],
+      "predicted_next_action": "This recon activity preceded the brute force attack. Attacker has mapped open services and will attempt targeted credential attacks on exposed SSH (port 22).",
+      "recommended_actions": [
+        "Block 45.142.212.100 in all Security Groups immediately",
+        "Restrict SSH access to VPN/bastion host only",
+        "Close publicly exposed database ports (3306, 5432, 6379, 27017)",
+        "Enable VPC Flow Logs if not already active"
+      ],
+      "confidence": 88
+    }
+  },
+  {
+    "timestamp": "2025-05-30T07:55:12Z",
+    "threat_level": "MEDIUM",
+    "threat_score": 52,
+    "attack_type": "Unusual API Activity",
+    "summary": "Legitimate IAM user 'dev-pipeline' made API calls from Singapore (usual region: Mumbai) accessing S3 and Secrets Manager at 07:55 AM — outside normal working hours.",
+    "attacker_ips": ["103.253.24.19"],
+    "analysis": {
+      "threat_level": "MEDIUM",
+      "threat_score": 52,
+      "attack_type": "Unusual API Activity",
+      "summary": "Legitimate IAM user 'dev-pipeline' made API calls from Singapore (usual region: Mumbai) accessing S3 and Secrets Manager at 07:55 AM — outside normal working hours.",
+      "indicators": [
+        "Region anomaly: ap-southeast-1 (Singapore) vs usual ap-south-1 (Mumbai)",
+        "Access to Secrets Manager at unusual hour (07:55 IST)",
+        "GetSecretValue called on prod/db/credentials",
+        "S3 GetObject on 34 files in prod-backup bucket"
+      ],
+      "affected_resources": [
+        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:prod/db/credentials",
+        "arn:aws:s3:::prod-backup-bucket"
+      ],
+      "attacker_ips": ["103.253.24.19"],
+      "predicted_next_action": "Possible compromised CI/CD pipeline credentials. Monitor for data exfiltration or lateral movement to RDS instances.",
+      "recommended_actions": [
+        "Verify with dev team if this access was intentional",
+        "Temporarily rotate dev-pipeline access keys",
+        "Review Secrets Manager access policy",
+        "Check CloudTrail for any EC2 instance launches in Singapore region"
+      ],
+      "confidence": 61
+    }
+  },
+  {
+    "timestamp": "2025-05-30T06:30:00Z",
+    "threat_level": "NORMAL",
+    "threat_score": 4,
+    "attack_type": "None",
+    "summary": "Routine AWS activity detected. Scheduled Lambda functions, CloudWatch log exports, and standard EC2 health checks. No suspicious patterns.",
+    "attacker_ips": [],
+    "analysis": {
+      "threat_level": "NORMAL",
+      "threat_score": 4,
+      "attack_type": "None",
+      "summary": "Routine AWS activity detected. Scheduled Lambda functions, CloudWatch log exports, and standard EC2 health checks. No suspicious patterns.",
+      "indicators": [],
+      "affected_resources": [],
+      "attacker_ips": [],
+      "predicted_next_action": "No threat activity predicted. Continue routine monitoring.",
+      "recommended_actions": ["Continue routine monitoring"],
+      "confidence": 99
+    }
+  }
+]

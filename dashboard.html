@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Threat Detection — Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #060a0f;
+    --surface: #0d1520;
+    --surface2: #111d2e;
+    --border: #1a3050;
+    --accent: #00d4ff;
+    --accent2: #00ff88;
+    --warn: #ff9900;
+    --danger: #ff2244;
+    --critical: #ff0055;
+    --text: #c8dde8;
+    --muted: #4a6880;
+    --glow: 0 0 20px rgba(0,212,255,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; z-index: 1; }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6,10,15,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 0 16px rgba(0,212,255,0.3);
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 16px rgba(0,212,255,0.3); }
+    50% { box-shadow: 0 0 28px rgba(0,212,255,0.6); }
+  }
+
+  .logo-text { font-size: 13px; color: var(--muted); }
+  .logo-name { font-size: 16px; color: var(--accent); letter-spacing: 2px; }
+
+  .header-right {
+    display: flex; gap: 24px; align-items: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+  }
+
+  #live-time { color: var(--accent2); }
+  #scan-status { color: var(--muted); }
+
+  .status-dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--accent2);
+    margin-right: 6px;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; } 50% { opacity: 0.2; }
+  }
+
+  /* ── Main Grid ── */
+  .main {
+    padding: 24px 28px;
+    display: grid;
+    gap: 20px;
+  }
+
+  /* ── Stat Cards ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .stat-card:hover { border-color: var(--accent); }
+
+  .stat-label {
+    font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 10px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .stat-value {
+    font-size: 32px; font-weight: 700;
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    line-height: 1;
+  }
+
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .stat-card.danger .stat-value { color: var(--danger); }
+  .stat-card.danger::before { background: var(--danger); }
+  .stat-card.warn .stat-value { color: var(--warn); }
+  .stat-card.warn::before { background: var(--warn); }
+  .stat-card.ok .stat-value { color: var(--accent2); }
+  .stat-card.ok::before { background: var(--accent2); }
+
+  /* ── Threat Level Banner ── */
+  #threat-banner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .threat-level-display {
+    display: flex; align-items: center; gap: 16px;
+  }
+
+  .threat-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 28px; font-weight: bold;
+    letter-spacing: 4px;
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: 2px solid currentColor;
+    min-width: 160px;
+    text-align: center;
+  }
+
+  .threat-badge.NORMAL   { color: var(--accent2); border-color: var(--accent2); background: rgba(0,255,136,0.05); }
+  .threat-badge.LOW      { color: var(--accent);  border-color: var(--accent);  background: rgba(0,212,255,0.05); }
+  .threat-badge.MEDIUM   { color: var(--warn);    border-color: var(--warn);    background: rgba(255,153,0,0.05); }
+  .threat-badge.HIGH     { color: var(--danger);  border-color: var(--danger);  background: rgba(255,34,68,0.08); }
+  .threat-badge.CRITICAL { color: var(--critical);border-color: var(--critical);background: rgba(255,0,85,0.12);
+    animation: critical-pulse 1s ease-in-out infinite; }
+  .threat-badge.UNKNOWN  { color: var(--muted);   border-color: var(--muted);   }
+
+  @keyframes critical-pulse {
+    0%,100% { box-shadow: 0 0 0px rgba(255,0,85,0.4); }
+    50% { box-shadow: 0 0 24px rgba(255,0,85,0.6); }
+  }
+
+  .threat-info { flex: 1; }
+  .threat-type { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .threat-summary { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+  /* Score bar */
+  .score-section { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .score-label { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--muted); }
+  .score-ring {
+    width: 72px; height: 72px;
+    position: relative;
+  }
+
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .track { fill: none; stroke: var(--border); stroke-width: 6; }
+  .score-ring .fill  { fill: none; stroke-width: 6; stroke-linecap: round;
+                       transition: stroke-dashoffset 1s ease, stroke 0.5s ease; }
+  .score-num {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px; font-weight: bold;
+  }
+
+  /* ── Two Column Layout ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted);
+    background: var(--surface2);
+  }
+
+  .panel-header span:first-child { color: var(--accent); }
+  .panel-body { padding: 16px; }
+
+  /* ── Alert Feed ── */
+  #alert-feed { max-height: 380px; overflow-y: auto; }
+
+  .alert-item {
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+    background: var(--surface2);
+    transition: border-color 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .alert-item:hover { border-color: var(--accent); }
+
+  .alert-top {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  }
+
+  .alert-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 1px;
+    padding: 2px 8px; border-radius: 4px; border: 1px solid;
+    flex-shrink: 0;
+  }
+  .alert-badge.NORMAL   { color: var(--accent2); border-color: var(--accent2); }
+  .alert-badge.LOW      { color: var(--accent);  border-color: var(--accent); }
+  .alert-badge.MEDIUM   { color: var(--warn);    border-color: var(--warn); }
+  .alert-badge.HIGH     { color: var(--danger);  border-color: var(--danger); }
+  .alert-badge.CRITICAL { color: var(--critical);border-color: var(--critical); }
+
+  .alert-type { font-weight: 700; font-size: 14px; }
+  .alert-time { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--muted); margin-left: auto; }
+  .alert-summary { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .alert-ips { margin-top: 8px; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--accent); }
+
+  /* ── IP Table ── */
+  .ip-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ip-table th {
+    text-align: left; padding: 8px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .ip-table td { padding: 10px; border-bottom: 1px solid rgba(26,48,80,0.5); }
+  .ip-table tr:hover td { background: var(--surface2); }
+  .ip { font-family: 'Share Tech Mono', monospace; color: var(--accent); }
+  .score-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 11px; font-weight: 700;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  .score-pill.low    { background: rgba(0,255,136,0.15); color: var(--accent2); }
+  .score-pill.medium { background: rgba(255,153,0,0.15); color: var(--warn); }
+  .score-pill.high   { background: rgba(255,34,68,0.15);  color: var(--danger); }
+
+  /* ── Recommendations ── */
+  #recommendations { list-style: none; }
+  #recommendations li {
+    padding: 10px 14px; margin-bottom: 8px;
+    background: var(--surface2); border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    font-size: 13px; line-height: 1.5;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  #recommendations li::before { content: "→"; color: var(--accent); flex-shrink: 0; }
+
+  /* ── Action Timeline ── */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before {
+    content: ''; position: absolute; left: 8px; top: 0; bottom: 0;
+    width: 1px; background: var(--border);
+  }
+  .tl-item {
+    position: relative; margin-bottom: 16px;
+    font-size: 13px; line-height: 1.5;
+  }
+  .tl-dot {
+    position: absolute; left: -20px; top: 4px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+  }
+  .tl-time {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; color: var(--muted); margin-bottom: 2px;
+  }
+
+  /* ── Load State ── */
+  .loading {
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px; color: var(--muted); gap: 10px;
+    font-family: 'Share Tech Mono', monospace; font-size: 13px;
+  }
+  .spinner {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border); margin-top: 8px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div>
+      <div class="logo-name">SENTINEL//AI</div>
+      <div class="logo-text">AWS Threat Detection System</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div><span class="status-dot"></span><span id="scan-status">ACTIVE MONITORING</span></div>
+    <div id="live-time">--:--:--</div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Stat Cards -->
+  <div class="stats-row">
+    <div class="stat-card" id="card-total">
+      <div class="stat-label">Total Alerts</div>
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-sub">since session start</div>
+    </div>
+    <div class="stat-card danger" id="card-critical">
+      <div class="stat-label">Critical / High</div>
+      <div class="stat-value" id="stat-critical">0</div>
+      <div class="stat-sub">require action</div>
+    </div>
+    <div class="stat-card warn" id="card-ips">
+      <div class="stat-label">Suspicious IPs</div>
+      <div class="stat-value" id="stat-ips">0</div>
+      <div class="stat-sub">unique sources</div>
+    </div>
+    <div class="stat-card ok" id="card-last">
+      <div class="stat-label">Last Scan</div>
+      <div class="stat-value" id="stat-last" style="font-size:16px;margin-top:6px">N/A</div>
+      <div class="stat-sub">auto-refresh 30s</div>
+    </div>
+  </div>
+
+  <!-- Threat Banner -->
+  <div id="threat-banner">
+    <div class="threat-level-display">
+      <div class="threat-badge NORMAL" id="threat-badge">NORMAL</div>
+      <div class="threat-info">
+        <div class="threat-type" id="threat-type">No active threats detected</div>
+        <div class="threat-summary" id="threat-summary">System is monitoring AWS CloudTrail, VPC Flow Logs, and GuardDuty events.</div>
+      </div>
+    </div>
+    <div class="score-section">
+      <div class="score-label">THREAT SCORE</div>
+      <div class="score-ring">
+        <svg viewBox="0 0 72 72" width="72" height="72">
+          <circle class="track" cx="36" cy="36" r="30"/>
+          <circle class="fill" id="score-fill" cx="36" cy="36" r="30"
+            stroke-dasharray="188.5" stroke-dashoffset="188.5" stroke="var(--accent2)"/>
+        </svg>
+        <div class="score-num" id="score-num">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two Column -->
+  <div class="two-col">
+
+    <!-- Alert Feed -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>⚡ Alert Feed</span>
+        <span id="alert-count">0 events</span>
+      </div>
+      <div class="panel-body">
+        <div id="alert-feed">
+          <div class="loading"><div class="spinner"></div> Loading alerts from alerts_log.json…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Suspicious IPs -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>🌐 Suspicious IPs</span>
+        <span id="ip-count">0 tracked</span>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <table class="ip-table">
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>Location</th>
+              <th>Events</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="ip-table-body">
+            <tr><td colspan="4" class="loading">No suspicious IPs yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- end two-col -->
+
+  <!-- Two Column bottom -->
+  <div class="two-col">
+
+    <!-- Recommendations -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>🔧 AI Recommendations</span>
+        <span>from last analysis</span>
+      </div>
+      <div class="panel-body">
+        <ul id="recommendations">
+          <li>Awaiting first analysis cycle to generate recommendations.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Predicted Next Action + Timeline -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>🔮 Prediction & Activity</span>
+        <span>AI threat forecast</span>
+      </div>
+      <div class="panel-body">
+        <div style="padding:12px 14px;background:var(--surface2);border-radius:8px;border-left:3px solid var(--warn);margin-bottom:16px">
+          <div style="font-size:11px;letter-spacing:1px;color:var(--muted);margin-bottom:4px;font-family:'Share Tech Mono',monospace">PREDICTED NEXT ACTION</div>
+          <div id="predicted-next" style="font-size:14px;color:var(--text)">Monitoring for patterns…</div>
+        </div>
+        <div class="timeline" id="activity-timeline">
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-time">System</div>
+            <div>Dashboard initialized — waiting for alerts_log.json</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end two-col bottom -->
+
+</div><!-- end main -->
+
+<footer>
+  SENTINEL//AI &nbsp;•&nbsp; Powered by Google Gemini Pro + AWS CloudTrail &nbsp;•&nbsp;
+  Dashboard auto-refreshes every 30s &nbsp;•&nbsp;
+  <span id="footer-time"></span>
+</footer>
+
+</div><!-- end app -->
+
+<script>
+// ── Time ───────────────────────────────────────────────────────
+function updateTime() {
+  const now = new Date();
+  const ts = now.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+  document.getElementById('live-time').textContent = ts;
+  document.getElementById('footer-time').textContent = ts;
+}
+setInterval(updateTime, 1000);
+updateTime();
+
+// ── Load alerts_log.json ──────────────────────────────────────
+async function loadAlerts() {
+  try {
+    const r = await fetch('alerts_log.json?' + Date.now());
+    if (!r.ok) throw new Error('Not found');
+    return await r.json();
+  } catch {
+    return [];
+  }
+}
+
+// ── Render Dashboard ──────────────────────────────────────────
+function getScoreColor(score) {
+  if (score >= 80) return 'var(--critical)';
+  if (score >= 60) return 'var(--danger)';
+  if (score >= 40) return 'var(--warn)';
+  if (score >= 20) return 'var(--accent)';
+  return 'var(--accent2)';
+}
+
+function scoreClass(score) {
+  if (score >= 60) return 'high';
+  if (score >= 30) return 'medium';
+  return 'low';
+}
+
+function timeAgo(iso) {
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return `${Math.floor(diff)}s ago`;
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  return `${Math.floor(diff/3600)}h ago`;
+}
+
+function formatTime(iso) {
+  try {
+    return new Date(iso).toISOString().replace('T', ' ').substring(0, 19);
+  } catch { return iso; }
+}
+
+function renderDashboard(alerts) {
+  if (!alerts || alerts.length === 0) {
+    document.getElementById('alert-feed').innerHTML =
+      '<div class="loading">No alerts yet — run threat_detector.py to start scanning</div>';
+    return;
+  }
+
+  // Sort newest first
+  alerts.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const latest = alerts[0];
+  const critHigh = alerts.filter(a => ['CRITICAL','HIGH'].includes(a.threat_level)).length;
+  const allIPs = [...new Set(alerts.flatMap(a => a.attacker_ips || []))];
+
+  // ── Stat cards
+  document.getElementById('stat-total').textContent = alerts.length;
+  document.getElementById('stat-critical').textContent = critHigh;
+  document.getElementById('stat-ips').textContent = allIPs.length;
+  document.getElementById('stat-last').textContent = timeAgo(latest.timestamp);
+
+  // ── Threat banner
+  const lvl = latest.threat_level || 'NORMAL';
+  const score = latest.threat_score || 0;
+  const badge = document.getElementById('threat-badge');
+  badge.textContent = lvl;
+  badge.className = `threat-badge ${lvl}`;
+  document.getElementById('threat-type').textContent = latest.attack_type || 'Unknown';
+  document.getElementById('threat-summary').textContent = latest.summary || '';
+
+  // Score ring
+  const circumference = 188.5;
+  const offset = circumference - (score / 100) * circumference;
+  const fill = document.getElementById('score-fill');
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke = getScoreColor(score);
+  document.getElementById('score-num').textContent = score;
+  document.getElementById('score-num').style.color = getScoreColor(score);
+
+  // ── Alert feed
+  const feed = document.getElementById('alert-feed');
+  document.getElementById('alert-count').textContent = `${alerts.length} events`;
+  feed.innerHTML = alerts.slice(0, 30).map(a => {
+    const lvl = a.threat_level || 'NORMAL';
+    const ips = (a.attacker_ips || []).join(', ') || 'N/A';
+    return `<div class="alert-item">
+      <div class="alert-top">
+        <span class="alert-badge ${lvl}">${lvl}</span>
+        <span class="alert-type">${a.attack_type || 'Unknown'}</span>
+        <span class="alert-time">${timeAgo(a.timestamp)}</span>
+      </div>
+      <div class="alert-summary">${a.summary || ''}</div>
+      ${ips !== 'N/A' ? `<div class="alert-ips">IPs: ${ips}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // ── IP Table
+  const ipMap = {};
+  alerts.forEach(a => {
+    (a.attacker_ips || []).forEach(ip => {
+      if (!ipMap[ip]) ipMap[ip] = { ip, count: 0, maxScore: 0, geo: '' };
+      ipMap[ip].count++;
+      if ((a.threat_score || 0) > ipMap[ip].maxScore) ipMap[ip].maxScore = a.threat_score;
+    });
+    // Try geo from analysis
+    if (a.analysis) {
+      (a.attacker_ips || []).forEach(ip => {
+        const geoKey = Object.keys(a.analysis || {}).find(k => k === 'geo_info');
+        if (geoKey) ipMap[ip].geo = a.analysis[geoKey];
+      });
+    }
+  });
+
+  const ipRows = Object.values(ipMap).sort((a,b) => b.maxScore - a.maxScore);
+  document.getElementById('ip-count').textContent = `${ipRows.length} tracked`;
+  const tbody = document.getElementById('ip-table-body');
+  if (ipRows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="padding:16px;color:var(--muted);text-align:center">No suspicious IPs detected</td></tr>';
+  } else {
+    tbody.innerHTML = ipRows.slice(0, 20).map(ip => `
+      <tr>
+        <td class="ip">${ip.ip}</td>
+        <td>${ip.geo || '—'}</td>
+        <td>${ip.count} alerts</td>
+        <td><span class="score-pill ${scoreClass(ip.maxScore)}">${ip.maxScore}/100</span></td>
+      </tr>`).join('');
+  }
+
+  // ── Recommendations (from latest)
+  const recs = latest.analysis?.recommended_actions || [];
+  const recList = document.getElementById('recommendations');
+  if (recs.length > 0) {
+    recList.innerHTML = recs.map(r => `<li>${r}</li>`).join('');
+  }
+
+  // ── Predicted next
+  const pred = latest.analysis?.predicted_next_action || 'No prediction available';
+  document.getElementById('predicted-next').textContent = pred;
+
+  // ── Timeline (last 8 alerts)
+  const tl = document.getElementById('activity-timeline');
+  tl.innerHTML = alerts.slice(0, 8).map(a => `
+    <div class="tl-item">
+      <div class="tl-dot" style="background:${getScoreColor(a.threat_score||0)}"></div>
+      <div class="tl-time">${formatTime(a.timestamp)}</div>
+      <div><strong>${a.attack_type||'Unknown'}</strong> — ${(a.summary||'').substring(0,100)}${(a.summary||'').length>100?'…':''}</div>
+    </div>`).join('');
+}
+
+// ── Refresh Loop ──────────────────────────────────────────────
+async function refresh() {
+  const alerts = await loadAlerts();
+  renderDashboard(alerts);
+}
+
+refresh();
+setInterval(refresh, 30000); // Auto-refresh every 30 seconds
+</script>
+</body>
+</html>
